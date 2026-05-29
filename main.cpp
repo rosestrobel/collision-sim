@@ -16,48 +16,58 @@ void getDistance(float x1, float x2, float y1, float y2);
 class Particle {
 public:
 
-    std::vector<float> position;
-    std::vector<float> velocity;
+    glm::vec2 position;
+    glm::vec2 velocity;
     float radius;
     int res = 50;
     float screenHeight = 600.0f;
     float screenWidth = 800.0f;
 
 
-    Particle(std::vector<float> position, std::vector<float> velocity, float radius) {
+    Particle(glm::vec2 position, glm::vec2 velocity, float radius) {
         this->position = position;
         this->velocity = velocity;
         this->radius = radius;
     }
 
     void accelerate(float x, float y) {
-        this->velocity[0] += x;
-        this->velocity[1] += y;
+        this->velocity.x += x;
+        this->velocity.y += y;
     }
 
     void updatePosition(float deltaTime) {
-        this->position[0] += this->velocity[0] * deltaTime;
-        this->position[1] += this->velocity[1] * deltaTime;
+        this->position.x += this->velocity.x * deltaTime;
+        this->position.y += this->velocity.y * deltaTime;
     }
 
     void checkBounds() {
-        if (position[0] - radius < 0 || position[0] + radius > screenWidth) {
-            velocity[0] *= -0.95;
+        if (position.x - radius < 0) {
+            velocity.x *= -0.95f;
+            position.x = radius;
         }
-        if ( position[1] - radius < 0 || position[1] + radius > screenHeight) {
-            velocity[1] *= -0.95;
+        else if (position.x + radius > screenWidth) {
+            velocity.x *= -0.95f;
+            position.x = screenWidth - radius;
         }
 
+        if (position.y - radius < 0) {
+            velocity.y *= -0.95f;
+            position.y = radius;
+        }
+        else if (position.y + radius > screenHeight) {
+            velocity.y *= -0.95f;
+            position.y = screenHeight - radius;
+        }
     }
 
     void drawBall() {
     glBegin(GL_TRIANGLE_FAN);
-    glVertex2d(position[0], position[1]);
+    glVertex2d(position.x, position.y);
 
     for (int i = 0; i <= res; i++) {
         float angle = 2.0f * 3.141592653589 * (static_cast<float>(i) / res);
-        float x = position[0] + cos(angle) * radius;
-        float y = position[1] + sin(angle) * radius;
+        float x = position.x + cos(angle) * radius;
+        float y = position.y + sin(angle) * radius;
         glVertex2d(x, y);
     }
     glEnd();
@@ -68,6 +78,8 @@ int main() {
     
     double prevTime = glfwGetTime();
     GLFWwindow* window = StartGLFW();
+    bool shouldClearScreen = false;
+    int n = 500;
 
     // std::vector<Particle> particles = {
     //     Particle(std::vector<float>{200.0f, 500.0f}, std::vector<float>{150.0f, -300.0f}, 10.0f),
@@ -79,13 +91,18 @@ int main() {
     std::mt19937 rng(dev());
     std::uniform_real_distribution<float> randX(20.0f, 780.0f);
     std::uniform_real_distribution<float> randY(20.0f, 580.0f);
-    std::uniform_real_distribution<float> randVel(-200.0f, 200.0f);
+    std::uniform_real_distribution<float> randVel(-100.0f, 100.0f);
 
 
     std::vector<Particle> particles;
-    for (int i = 0; i < 50; i++) {
-        particles.push_back(Particle({randX(rng), randY(rng)}, {randVel(rng), randVel(rng)}, 10.0f));
+    particles.reserve(n);
+    for (int i = 0; i < n; i++) {
+        particles.emplace_back(glm::vec2(randX(rng), randY(rng)), glm::vec2(randVel(rng), randVel(rng)), 5.0f);
     }
+
+
+
+
     // Main window loop
     while(!glfwWindowShouldClose(window)) {
         if (!window) {
@@ -109,29 +126,26 @@ int main() {
                     Particle& a = particles[i];
                     Particle& b = particles[j];
 
-                    float dx = b.position[0] - a.position[0];
-                    float dy = b.position[1] - a.position[1];
+                    float dx = b.position.x - a.position.x;
+                    float dy = b.position.y - a.position.y;
                     float distance = std::sqrt(dx*dx + dy*dy);
                     
                     // Normalize vector
                     if (distance < a.radius + b.radius) {
-                        float nx = dx / distance;
-                        float ny = dy / distance;
+                        if (distance == 0.0f) continue;
 
-                    
+                        glm::vec2 normal = (b.position - a.position) / distance;
+
                         float overlapped = (a.radius + b.radius) - distance;
-                        a.position[0] -= nx * overlapped * 0.5f;
-                        a.position[1] -= ny * overlapped * 0.5f;
-                        b.position[0] += nx * overlapped * 0.5f;
-                        b.position[1] += ny * overlapped * 0.5f;
+                        a.position -= normal * (overlapped * 0.5f);
+                        b.position += normal * (overlapped * 0.5f);
 
-                        // swap velocities along collision axis
-                        float aDot = a.velocity[0]*nx + a.velocity[1]*ny;
-                        float bDot = b.velocity[0]*nx + b.velocity[1]*ny;
-                        a.velocity[0] += (bDot - aDot) * nx;
-                        a.velocity[1] += (bDot - aDot) * ny;
-                        b.velocity[0] += (aDot - bDot) * nx;
-                        b.velocity[1] += (aDot - bDot) * ny;
+                        // Scalar projections
+                        float aDot = glm::dot(a.velocity, normal);
+                        float bDot = glm::dot(b.velocity, normal);
+
+                        a.velocity += (bDot - aDot) * normal;
+                        b.velocity += (aDot - bDot) * normal;
                 }
             }
         }
@@ -141,11 +155,33 @@ int main() {
         }
 
 
+        // if (glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS) {
+        //     shouldClearScreen = true;
+        //     particles.clear();
+        // }
+
+        // if (shouldClearScreen) {
+        //     shouldClearScreen = false;
+
+        //     for (int i = 0; i < n; i++) {
+        //         particles.push_back(Particle({randX(rng), randY(rng)}, {randVel(rng), randVel(rng)}, 10.0f));
+        //     }
+        // }
+
+        if (glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS) {
+            for (auto& p : particles) {
+                p.position = glm::vec2(randX(rng), randY(rng));
+            }
+        }
+
         glfwSwapBuffers(window);
         glfwPollEvents();
     }
     return 0;
 }
+
+
+
 
 GLFWwindow* StartGLFW() {
     if (!glfwInit()) {
