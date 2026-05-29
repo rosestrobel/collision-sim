@@ -10,7 +10,7 @@ Balls drop with a random x, y, and velocity value. They are able to collide agai
 
 * Clone the repository
 ```
-git clone --recursive <repo>
+git clone --recursive https://github.com/rosestrobel/collision-sim.git
 ```
 
 * Build
