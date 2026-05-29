@@ -157,9 +157,9 @@ GLFWwindow* StartGLFW() {
 
     glfwMakeContextCurrent(window);
     glewInit();
-    glMatrixMode(GL_PROJECTION); // Modifies the projection matrix 
+    glMatrixMode(GL_PROJECTION); 
     glLoadIdentity();
-    glOrtho(0, 800, 0, 600, -1, 1); // Maps window pixel coords
+    glOrtho(0, 800, 0, 600, -1, 1);
     glMatrixMode(GL_MODELVIEW);
     return window;
 }
